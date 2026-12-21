@@ -3,9 +3,9 @@ from split import get_tracks, split_by_track
 
 
 def load_data():
-    x_train = np.load("data/train_x.npy").reshape(-1, 32 * 32 * 3) / 255.0
+    x_train = np.load("data/train_x.npy").reshape(-1, 32 * 32 * 3).astype(np.float32) / 255.0
     y_train = np.load("data/train_y.npy")
-    x_test = np.load("data/test_x.npy").reshape(-1, 32 * 32 * 3) / 255.0
+    x_test = np.load("data/test_x.npy").reshape(-1, 32 * 32 * 3).astype(np.float32) / 255.0
     y_test = np.load("data/test_y.npy")
 
     train_mask, val_mask = split_by_track(get_tracks())

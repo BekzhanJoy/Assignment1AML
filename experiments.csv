@@ -1,0 +1,2 @@
+date,name,params,val_acc,seconds
+2026-12-21 20:02,B1 MLP,"{""lr"": 0.001, ""epochs"": 20, ""batch"": 128, ""p_drop"": 0.3, ""reg"": 0.0001}",0.8458,526.8
