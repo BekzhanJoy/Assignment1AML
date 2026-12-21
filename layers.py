@@ -23,3 +23,21 @@ class FullyConnected:
         return dout @ self.W.value.T
     
 
+class ReLU:
+    def forward(self, X):
+        self.mask = X > 0
+        return X * self.mask
+
+    def backward(self, dout):
+        return dout * self.mask
+
+
+def softmax_with_cross_entropy(logits, y):
+    shifted = logits - logits.max(axis=1, keepdims=True)
+    exp = np.exp(shifted)
+    probs = exp / exp.sum(axis=1, keepdims=True)
+    N = len(y)
+    loss = -np.mean(np.log(probs[np.arange(N), y]))
+    grad = probs.copy()
+    grad[np.arange(N), y] -= 1
+    return loss, grad / N
