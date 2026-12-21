@@ -3,3 +3,4 @@ date,name,params,val_acc,seconds
 2026-12-21 20:08,split: random,"{""epochs"": 8, ""batch"": 128, ""lr"": 0.001}",0.9226,205.1
 2026-12-21 20:11,split: by track,"{""epochs"": 8, ""batch"": 128, ""lr"": 0.001}",0.7851,173.9
 2026-12-21 21:02,B2 CNN,"{""lr"": 0.001, ""epochs"": 10, ""batch"": 64, ""max_shift"": 2}",0.8533,1809.1
+2026-12-21 21:21,B2 CNN,"{""lr"": 0.001, ""epochs"": 12, ""batch"": 64, ""max_shift"": 2, ""p_drop"": 0.5, ""reg"": 0.0001, ""norm"": ""per-image""}",0.8663,598.5

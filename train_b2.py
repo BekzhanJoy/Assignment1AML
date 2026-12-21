@@ -3,12 +3,13 @@ import numpy as np
 import matplotlib.pyplot as plt
 from config import S
 from split import get_tracks, split_by_track
-from layers import FullyConnected, ReLU, softmax_with_cross_entropy
+from layers import FullyConnected, ReLU, Dropout, softmax_with_cross_entropy
 from conv_layers import Conv2d, MaxPool2d, Flatten
-from optimizers import Adam, step_decay
+from optimizers import Adam, step_decay, l2_regularization
 from experiment_log import log_run
 
-params = {"lr": 0.001, "epochs": 10, "batch": 64, "max_shift": 2}
+params = {"lr": 0.001, "epochs": 12, "batch": 64, "max_shift": 2,
+          "p_drop": 0.5, "reg": 1e-4, "norm": "per-image"}
 
 x_all = np.load("data/train_x.npy").transpose(0, 3, 1, 2).astype(np.float32) / 255.0
 y_all = np.load("data/train_y.npy")
@@ -19,17 +20,22 @@ train_mask, val_mask = split_by_track(get_tracks())
 x_tr, y_tr = x_all[train_mask], y_all[train_mask]
 x_val, y_val = x_all[val_mask], y_all[val_mask]
 
-mean = x_tr.mean(axis=(0, 2, 3), keepdims=True)
-std = x_tr.std(axis=(0, 2, 3), keepdims=True)
-x_tr = (x_tr - mean) / std
-x_val = (x_val - mean) / std
-x_test = (x_test - mean) / std
+
+def normalize(X):
+    mean = X.mean(axis=(1, 2, 3), keepdims=True)
+    std = X.std(axis=(1, 2, 3), keepdims=True) + 1e-6
+    return (X - mean) / std
+
+
+x_tr = normalize(x_tr)
+x_val = normalize(x_val)
+x_test = normalize(x_test)
 
 rng = np.random.default_rng(S)
 layers = [
     Conv2d(3, 16, 3, rng, padding=1), ReLU(), MaxPool2d(),
     Conv2d(16, 32, 3, rng, padding=1), ReLU(), MaxPool2d(),
-    Flatten(),
+    Flatten(), Dropout(params["p_drop"], rng),
     FullyConnected(32 * 8 * 8, 128, rng), ReLU(),
     FullyConnected(128, 43, rng),
 ]
@@ -46,15 +52,29 @@ def forward(X):
     return X
 
 
+def set_train(flag):
+    for layer in layers:
+        if hasattr(layer, "train"):
+            layer.train = flag
+
+
 def predict(X, batch=500):
-    return np.concatenate([forward(X[i:i + batch]).argmax(axis=1)
-                           for i in range(0, len(X), batch)])
+    set_train(False)
+    result = np.concatenate([forward(X[i:i + batch]).argmax(axis=1)
+                             for i in range(0, len(X), batch)])
+    set_train(True)
+    return result
 
 
 def augment(X):
+    N = len(X)
     s = params["max_shift"]
-    dx, dy = rng.integers(-s, s + 1, size=2)
-    X = np.roll(X, shift=(dy, dx), axis=(2, 3))
+    Xp = np.pad(X, ((0, 0), (0, 0), (s, s), (s, s)), mode="edge")
+    oy = rng.integers(0, 2 * s + 1, size=N)
+    ox = rng.integers(0, 2 * s + 1, size=N)
+    rows = oy[:, None, None] + np.arange(32)[None, :, None]
+    cols = ox[:, None, None] + np.arange(32)[None, None, :]
+    X = Xp[np.arange(N)[:, None, None], :, rows, cols].transpose(0, 3, 1, 2)
     brightness = rng.uniform(-0.3, 0.3, size=(len(X), 1, 1, 1)).astype(np.float32)
     contrast = rng.uniform(0.8, 1.2, size=(len(X), 1, 1, 1)).astype(np.float32)
     return X * contrast + brightness
@@ -71,6 +91,7 @@ for epoch in range(params["epochs"]):
         idx = order[i:i + params["batch"]]
         opt.zero_grad()
         loss, d = softmax_with_cross_entropy(forward(augment(x_tr[idx])), y_tr[idx])
+        loss += l2_regularization(model_params, params["reg"])
         for layer in reversed(layers):
             d = layer.backward(d)
         opt.step()
