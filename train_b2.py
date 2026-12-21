@@ -8,8 +8,8 @@ from conv_layers import Conv2d, MaxPool2d, Flatten
 from optimizers import Adam, step_decay, l2_regularization
 from experiment_log import log_run
 
-params = {"lr": 0.001, "epochs": 12, "batch": 64, "max_shift": 2,
-          "p_drop": 0.5, "reg": 1e-4, "norm": "per-image"}
+params = {"lr": 0.001, "epochs": 15, "batch": 64, "max_shift": 3,
+          "p_drop": 0.5, "reg": 1e-4, "norm": "per-image", "conv": "16-32-64"}
 
 x_all = np.load("data/train_x.npy").transpose(0, 3, 1, 2).astype(np.float32) / 255.0
 y_all = np.load("data/train_y.npy")
@@ -35,8 +35,9 @@ rng = np.random.default_rng(S)
 layers = [
     Conv2d(3, 16, 3, rng, padding=1), ReLU(), MaxPool2d(),
     Conv2d(16, 32, 3, rng, padding=1), ReLU(), MaxPool2d(),
+    Conv2d(32, 64, 3, rng, padding=1), ReLU(), MaxPool2d(),
     Flatten(), Dropout(params["p_drop"], rng),
-    FullyConnected(32 * 8 * 8, 128, rng), ReLU(),
+    FullyConnected(64 * 4 * 4, 128, rng), ReLU(),
     FullyConnected(128, 43, rng),
 ]
 model_params = [p for l in layers if hasattr(l, "W") for p in (l.W, l.b)]
@@ -84,7 +85,7 @@ history = {"train_loss": [], "val_acc": []}
 start = time.time()
 for epoch in range(params["epochs"]):
     epoch_start = time.time()
-    opt.lr = step_decay(params["lr"], epoch, drop=0.5, every=4)
+    opt.lr = step_decay(params["lr"], epoch, drop=0.5, every=6)
     order = rng.permutation(len(x_tr))
     losses = []
     for i in range(0, len(x_tr), params["batch"]):
